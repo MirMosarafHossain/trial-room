@@ -58,7 +58,10 @@ async def api_scrape(req: ScrapeRequest):
 @app.post("/api/tryon")
 async def api_tryon(req: TryOnRequest):
     fit = calculate_fit(req.height_cm, req.weight_kg, req.fit_pref, req.category, req.size_chart)
-    vton = await run_virtual_tryon(req.person_image_b64, req.garment_image_url, req.category)
+    try:
+        vton = await run_virtual_tryon(req.person_image_b64, req.garment_image_url, req.category)
+    except Exception as e:
+        vton = {"status": "error", "message": f"{type(e).__name__}: {str(e)[:180]}"}
     ttl_minutes = int(os.getenv("PHOTO_TTL_MINUTES", "30"))
     expires_at = (datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes)).isoformat()
     return {
@@ -174,5 +177,6 @@ async def api_scrape_debug(req: ScrapeRequest):
         except Exception as e:
             info['microlink'] = f'ERR {type(e).__name__}: {str(e)[:120]}'
     return info
+
 
 
