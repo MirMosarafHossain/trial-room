@@ -180,3 +180,35 @@ async def api_scrape_debug(req: ScrapeRequest):
 
 
 
+
+import json as _json
+
+class StylistReq(BaseModel):
+    image_b64: str
+    title: str = ""
+    fabric: str = ""
+    price: str = ""
+
+@app.post("/api/stylist")
+async def api_stylist(req: StylistReq):
+    gkey = os.getenv("GEMINI_API_KEY", "").strip()
+    if not gkey:
+        return {"status": "not_configured", "message": "Set GEMINI_API_KEY in Render Environment Variables."}
+    raw_b64 = req.image_b64
+    mime = "image/jpeg"
+    if raw_b64.startswith("data:") and "," in raw_b64:
+        head, raw_b64 = raw_b64.split(",", 1)
+        if "png" in head:
+            mime = "image/png"
+    prompt = f"You are a concise, honest fashion stylist. Look closely at this virtual try-on photo of the person wearing: {req.title} ({req.fabric}, {req.price}). Return ONLY valid JSON with these exact keys: vibe (2-3 words), quality (2-3 words), comfort (2-3 words), rating (number 3.5 to 4.9), quote (1 short upbeat honest sentence about how this exact outfit looks on them), verdict (short buy/skip recommendation), colors (3 better alternative color names separated by commas), style_tip (1 short actionable styling tip)."
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gkey}"
+    body = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": raw_b64}}]}], "generationConfig": {"response_mime_type": "application/json"}}
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as cl:
+            r = await cl.post(url, json=body)
+            if r.status_code != 200:
+                return {"status": "error", "message": f"Gemini ({r.status_code})"}
+            txt = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+            return {"status": "ok", "stylist": _json.loads(txt)}
+    except Exception as e:
+        return {"status": "error", "message": str(e)[:120]}
