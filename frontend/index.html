@@ -3082,7 +3082,7 @@
         tiltSlider.value = deg;
         tiltVal.innerHTML = `${Math.round(deg)}&deg;`;
         const scale = 1 - Math.abs(deg) * 0.005;
-        singleWrap.style.transform = `scale(${scale.toFixed(3)}) rotateY(${deg}deg) rotateX(${Math.abs(deg) * 0.08}deg)`;
+        singleWrap.style.transform = `perspective(900px) rotateY(${deg}deg)`;
       };
 
       tiltSlider.addEventListener("input", (e) => applyTilt(Number(e.target.value)));
@@ -3125,7 +3125,7 @@
           id: `tr_${Date.now()}`,
           garmentId: fit.garment.id,
           garmentName: fit.garment.name,
-          previewImg: state.isCustomPhoto ? state.userPhoto : fit.garment.tryonImg,
+          previewImg: state.lastTryOnImg || (state.isCustomPhoto ? state.userPhoto : fit.garment.tryonImg),
           size: fit.recommended,
           riskPct: fit.riskPct,
           heightCm: state.heightCm,
