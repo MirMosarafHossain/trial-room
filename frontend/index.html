@@ -3047,7 +3047,7 @@
             const data = await resp.json();
             if (data?.vton?.status === "ok" && data.vton.image_url) {
               document.getElementById("viewer-main-img").src = data.vton.image_url;
-              document.getElementById("compare-after-img").src = data.vton.image_url; state.lastTryOnImg = data.vton.image_url; const _sh = document.getElementById("btn-save-history"); if (_sh) _sh.click();
+              document.getElementById("compare-after-img").src = data.vton.image_url; state.lastTryOnImg = data.vton.image_url; const _sh = document.getElementById("btn-save-history"); if (_sh) _sh.click(); state.lastTryOnImg = data.vton.image_url; const _sh = document.getElementById("btn-save-history"); if (_sh) _sh.click();
               overlay.classList.add("hidden-view");
               renderFitCard();
               updateAIStylist(calculateFit());
