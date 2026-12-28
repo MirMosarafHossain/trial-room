@@ -668,11 +668,11 @@
               <span id="backend-status-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                 Live API Connected
               </span>
-              <button id="btn-toggle-api-cfg" type="button" class="text-indigo-600 font-semibold hover:underline">
+              <button id="btn-toggle-api-cfg" type="button" style="display:none;" class="text-indigo-600 font-semibold hover:underline">
                 Connect API URL
               </button>
             </div>
-            <div id="api-cfg-box" class="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 hidden-view">
+            <div id="api-cfg-box" style="display:none;" class="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 hidden-view">
               <label for="api-base-input" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Deployed FastAPI Backend URL (HTTPS)</label>
               <div class="flex gap-1.5">
                 <input id="api-base-input" type="url" placeholder="https://your-trial-room-api.onrender.com"
@@ -3288,4 +3288,5 @@
   </script>
 </body>
 </html>
+
 
