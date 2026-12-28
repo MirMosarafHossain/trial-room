@@ -21,7 +21,7 @@ def _run_hf_sync(person_path: str, garment_path: str) -> dict:
     last_err = ""
     try:
         cl = Client("WeShopAI/WeShopAI-Virtual-Try-On")
-        res = cl.predict(handle_file(person_path), handle_file(garment_path), api_name="/generate_image")
+        res = cl.predict(handle_file(garment_path), handle_file(person_path), api_name="/generate_image")
         out = res[0] if isinstance(res, (list, tuple)) else res
         if isinstance(out, dict):
             out = out.get("path") or out.get("url") or ""
@@ -78,3 +78,4 @@ async def run_virtual_tryon(person_image_b64: str, garment_image_url: str, categ
                     os.remove(fp)
             except Exception:
                 pass
+
