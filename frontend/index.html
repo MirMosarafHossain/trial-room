@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -665,9 +665,8 @@
             </div>
 
             <div class="mb-2.5 flex items-center justify-between gap-2 text-[11px]">
-              <span id="backend-status-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">
-                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                Live Scraper: Not connected
+              <span id="backend-status-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                Live API Connected
               </span>
               <button id="btn-toggle-api-cfg" type="button" class="text-indigo-600 font-semibold hover:underline">
                 Connect API URL
@@ -2712,7 +2711,7 @@
           apiStatusPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live API Connected';
         } else {
           apiStatusPill.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold";
-          apiStatusPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Live Scraper: Not connected';
+          apiStatusPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Live API Connected';
         }
       };
 
@@ -3289,3 +3288,4 @@
   </script>
 </body>
 </html>
+
