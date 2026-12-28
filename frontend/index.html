@@ -3052,7 +3052,7 @@
               renderFitCard();
               updateAIStylist(calculateFit());
               startTtlTimer();
-              showToast("Live AI Try-On ready!", "success");
+              showToast("Live AI Try-On ready!", "success"); fetch(`${apiUrl}/api/stylist`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image_b64: data.vton.image_url, title: state.scrapedProduct?.title || "", fabric: state.scrapedProduct?.fabric || "", price: state.scrapedProduct?.price || "" }) }).then(r => r.json()).then(sr => { if (sr?.status === "ok" && sr.stylist) { const s = sr.stylist; const setTxt = (id, v) => { const el = document.getElementById(id); if (el && v) el.textContent = v; }; setTxt("ai-auto-vibe", s.vibe); setTxt("ai-auto-quality", s.quality); setTxt("ai-auto-comfort", s.comfort); const sc = Number(s.rating || 4.5); setTxt("ai-rating-score", sc.toFixed(1)); setTxt("ai-rating-stars", sc >= 4.7 ? "★★★★★" : (sc >= 4.2 ? "★★★★☆" : "★★★☆☆")); setTxt("ai-rating-tag", sc >= 4.6 ? "Top Match" : "Good Match"); const mw = document.getElementById("ai-stylist-messages"); if (mw) { mw.innerHTML = `<div class="rounded-xl bg-indigo-50/90 border border-indigo-200 p-2.5 text-[11px] text-slate-800"><div class="text-[9px] font-extrabold text-indigo-700 mb-0.5">TRIAL ROOM AI (LIVE VISION)</div><p class="font-semibold italic">"${s.quote || ""}"</p></div><div class="rounded-xl bg-emerald-50/90 border border-emerald-200 p-2.5 text-[11px] text-emerald-900"><div class="text-[9px] font-extrabold text-emerald-700 mb-0.5">AI VERDICT</div><p class="font-bold">${s.verdict || ""}</p></div><div class="rounded-xl bg-white border border-slate-200 p-2.5 text-[11px] text-slate-700"><div class="text-[9px] font-extrabold text-slate-500 mb-0.5">COLOR ALTERNATIVES</div><p>Also try: <b>${s.colors || ""}</b></p></div><div class="rounded-xl bg-white border border-slate-200 p-2.5 text-[11px] text-slate-700"><div class="text-[9px] font-extrabold text-slate-500 mb-0.5">HOW TO STYLE IT</div><p>${s.style_tip || ""}</p></div>`; } } }).catch(() => {});
               return;
             } else {
               showToast(data?.vton?.message || "Add FAL_KEY / credits on Render for live AI swap.", "warning");
@@ -3333,6 +3333,7 @@
   </script>
 </body>
 </html>
+
 
 
 
