@@ -3019,7 +3019,48 @@
       });
 
       // Generate try-on button
-      document.getElementById("btn-generate-tryon").addEventListener("click", runPipelineAnimation);
+      document.getElementById("btn-generate-tryon").addEventListener("click", async () => {
+        const garmentImg = state.scrapedProduct?.image_url || "";
+        const apiUrl = (state.apiBaseUrl || "https://trial-room-tadc.onrender.com").replace(/\/$/, "");
+        if (garmentImg && state.userPhoto && apiUrl.startsWith("https://")) {
+          const overlay = document.getElementById("processing-overlay");
+          const stageText = document.getElementById("processing-stage-text");
+          overlay.classList.remove("hidden-view");
+          stageText.textContent = "Running live AI Virtual Try-On...";
+          try {
+            const resp = await fetch(`${apiUrl}/api/tryon`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                person_image_b64: state.userPhoto,
+                garment_image_url: garmentImg,
+                category: state.scrapedProduct?.category || "upper_body",
+                height_cm: state.heightCm,
+                weight_kg: state.weightKg,
+                fit_pref: state.fitPref,
+                size_chart: state.scrapedProduct?.size_chart || []
+              })
+            });
+            const data = await resp.json();
+            if (data?.vton?.status === "ok" && data.vton.image_url) {
+              document.getElementById("viewer-main-img").src = data.vton.image_url;
+              document.getElementById("compare-after-img").src = data.vton.image_url;
+              overlay.classList.add("hidden-view");
+              renderFitCard();
+              updateAIStylist(calculateFit());
+              startTtlTimer();
+              showToast("Live AI Try-On ready!", "success");
+              return;
+            } else {
+              showToast(data?.vton?.message || "Add FAL_KEY / credits on Render for live AI swap.", "warning");
+            }
+          } catch (e) {
+            showToast("Live AI Try-On request failed — showing preview.", "warning");
+          }
+          overlay.classList.add("hidden-view");
+        }
+        runPipelineAnimation();
+      });
 
       // View mode toggle
       document.querySelectorAll(".vmode-btn").forEach(btn => {
@@ -3288,6 +3329,7 @@
   </script>
 </body>
 </html>
+
 
 
 
