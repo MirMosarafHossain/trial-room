@@ -12,6 +12,30 @@ def _save_person_b64(b64_str: str, path: str):
         f.write(base64.b64decode(b64_str))
 
 def _file_to_data_url(path: str) -> str:
+    def _file_to_data_url(path: str) -> str:
+    try:
+        import io
+        from PIL import Image, ImageFilter
+
+        img = Image.open(path).convert("RGB")
+        w, h = img.size
+        # Upscale smaller outputs up to ~2K smoothly for sharper zoom
+        if w < 1400:
+            scale = min(2.0, 2048 / max(w, 1), 2560 / max(h, 1))
+            if scale > 1.05:
+                img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+        # Subtle sharpening for fabric texture, hair & edges
+        img = img.filter(ImageFilter.UnsharpMask(radius=1.2, percent=115, threshold=2))
+
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=96, subsampling=0, optimize=True)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        with open(path, "rb") as f:
+            b64 = base64.b64encode(f.read()).decode("ascii")
+        ext = "png" if path.lower().endswith(".png") else "jpeg"
+        return f"data:image/{ext};base64,{b64}"
     with open(path, "rb") as f:
         b64 = base64.b64encode(f.read()).decode("ascii")
     ext = "png" if path.lower().endswith(".png") else "jpeg"
