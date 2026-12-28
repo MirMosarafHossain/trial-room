@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -1683,7 +1683,7 @@
       const overlayLabel = document.getElementById("viewer-overlay-label");
       const customNote = document.getElementById("custom-photo-note");
 
-      const afterSrc = state.isCustomPhoto ? state.userPhoto : g.tryonImg;
+      const afterSrc = state.lastTryOnImg || (state.isCustomPhoto ? state.userPhoto : g.tryonImg);
       document.getElementById("compare-before-img").src = state.userPhoto;
       document.getElementById("compare-after-img").src = afterSrc;
 
@@ -2859,7 +2859,7 @@
         const reader = new FileReader();
         reader.onload = (ev) => {
           state.userPhoto = ev.target.result;
-          state.isCustomPhoto = true;
+          state.lastTryOnImg = ""; state.isCustomPhoto = true;
           document.getElementById("user-photo-thumb").src = state.userPhoto;
           document.getElementById("photo-source-badge").textContent = "Uploaded";
           renderViewer();
@@ -2921,7 +2921,7 @@
 
       const setUserPhotoDataUrl = (dataUrl, badgeText) => {
         state.userPhoto = dataUrl;
-        state.isCustomPhoto = true;
+        state.lastTryOnImg = ""; state.isCustomPhoto = true;
         document.getElementById("user-photo-thumb").src = dataUrl;
         document.getElementById("photo-source-badge").textContent = badgeText;
         renderViewer();
