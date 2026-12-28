@@ -242,6 +242,21 @@ async def scrape_product(url: str) -> dict:
     except Exception:
         pass
 
+    # 4b. Secondary backup via Microlink if ScraperAPI is degraded
+    if not image_url:
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as mc:
+                mr = await mc.get(f"https://api.microlink.io?url={quote_plus(clean_url)}")
+                if mr.status_code == 200:
+                    md = mr.json().get("data") or {}
+                    mimg = (md.get("image") or {}).get("url") or ""
+                    if mimg and mimg.startswith("http"):
+                        image_url = _normalize_url(mimg)
+                    if not title and md.get("title"):
+                        title = str(md["title"]).strip()
+        except Exception:
+            pass
+
     # 5. Fallback title from URL slug
     if not title:
         parts = [p for p in urlparse(clean_url).path.split("/") if len(p) > 3 and p.lower() != "buy"]
@@ -259,5 +274,6 @@ async def scrape_product(url: str) -> dict:
         "category": category,
         "size_chart": default_size_chart(category),
     }
+
 
 
