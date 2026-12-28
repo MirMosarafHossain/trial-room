@@ -2243,6 +2243,7 @@
         fullPhone: matched ? matched.fullPhone : "",
         avatarImg: matched && matched.avatarImg ? matched.avatarImg : ""
       };
+      try { localStorage.setItem("tr_session_v1", JSON.stringify({ name: state.user.name, method })); } catch (e) {}
       renderUserAvatarUI();
       document.getElementById("view-auth").classList.add("hidden-view");
       document.getElementById("view-app").classList.remove("hidden-view");
@@ -2614,6 +2615,7 @@
       });
 
       document.getElementById("btn-signout").addEventListener("click", () => {
+        try { localStorage.removeItem("tr_session_v1"); } catch (e) {}
         state.user = null;
         goBackToLogin("Signed out of Trial Room.");
       });
@@ -2684,7 +2686,8 @@
           acc.avatarImg = state.user.avatarImg;
           persistAccounts();
         }
-        renderUserAvatarUI();
+        try { localStorage.setItem("tr_session_v1", JSON.stringify({ name: state.user.name, method })); } catch (e) {}
+      renderUserAvatarUI();
         profileModal.classList.add("hidden-view");
         showToast("Profile updated successfully!", "success");
       });
@@ -3322,6 +3325,7 @@
     updateRegisteredCountUI();
     initEvents();
     initThemeSwitcher();
+    try { const _s = JSON.parse(localStorage.getItem("tr_session_v1") || "null"); if (_s && _s.name) enterApp(_s.name, _s.method || "Saved Session"); } catch (e) {}
     document.querySelectorAll(".rx-btn").forEach(btn => {
       btn.addEventListener("click", () => spawnReactionFX(btn.dataset.fx));
     });
@@ -3329,6 +3333,7 @@
   </script>
 </body>
 </html>
+
 
 
 
