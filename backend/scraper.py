@@ -1,4 +1,4 @@
-import json
+﻿import json
 import os
 import re
 from urllib.parse import quote_plus, urlparse
@@ -148,7 +148,7 @@ async def _fetch_html(url: str) -> str:
     async with httpx.AsyncClient(headers=HEADERS, follow_redirects=True, timeout=20.0) as client:
         try:
             resp = await client.get(url)
-            if resp.status_code == 200 and len(resp.text) > 1500:
+            if resp.status_code == 200 and len(resp.text) > 1500 and any(k in resp.text for k in ("og:image", "twitter:image", "assets.myntassets.com", "rukminim", "m.media-amazon.com", "assets.ajio.com", "images.meesho.com", "static.zara.net", "img.tatacliq.com")):
                 return resp.text
         except Exception:
             pass
@@ -259,3 +259,4 @@ async def scrape_product(url: str) -> dict:
         "category": category,
         "size_chart": default_size_chart(category),
     }
+
