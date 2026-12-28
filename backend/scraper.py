@@ -298,3 +298,4 @@ async def scrape_product(url: str) -> dict:
 
 
 
+

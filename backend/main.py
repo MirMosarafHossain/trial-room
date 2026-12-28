@@ -147,3 +147,29 @@ async def api_auth_login(req: AuthLoginReq):
             raise HTTPException(status_code=401, detail='Incorrect password')
         return {'status': 'ok', 'identifier': rows[0]['identifier'], 'name': rows[0]['name']}
 
+
+@app.post('/api/scrape-debug')
+async def api_scrape_debug(req: ScrapeRequest):
+    sk = os.getenv('SCRAPER_API_KEY', '').strip()
+    info = {'has_scraper_key': bool(sk), 'direct': '', 'scraperapi': '', 'microlink': ''}
+    async with httpx.AsyncClient(follow_redirects=True, timeout=25.0) as cl:
+        try:
+            r1 = await cl.get(req.url, headers={'User-Agent': 'Mozilla/5.0'})
+            info['direct'] = f'{r1.status_code} len={len(r1.text)}'
+        except Exception as e:
+            info['direct'] = f'ERR {type(e).__name__}: {str(e)[:120]}'
+        if sk:
+            try:
+                from urllib.parse import quote_plus
+                r2 = await cl.get(f'https://api.scraperapi.com?api_key={sk}&url={quote_plus(req.url)}', timeout=35.0)
+                info['scraperapi'] = f'{r2.status_code} len={len(r2.text)} has_img={("myntassets" in r2.text or "og:image" in r2.text)} has_maint={("site maintenance" in r2.text.lower())}'
+            except Exception as e:
+                info['scraperapi'] = f'ERR {type(e).__name__}: {str(e)[:120]}'
+        try:
+            from urllib.parse import quote_plus
+            r3 = await cl.get(f'https://api.microlink.io?url={quote_plus(req.url)}', timeout=20.0)
+            info['microlink'] = f'{r3.status_code} {r3.text[:180]}'
+        except Exception as e:
+            info['microlink'] = f'ERR {type(e).__name__}: {str(e)[:120]}'
+    return info
+
