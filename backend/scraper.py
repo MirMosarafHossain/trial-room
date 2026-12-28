@@ -257,6 +257,26 @@ async def scrape_product(url: str) -> dict:
         except Exception:
             pass
 
+    # Reject bot-block pages like 'Site Maintenance' and retry once with Indian IP
+    if title and any(b in title.lower() for b in ("site maintenance", "access denied", "attention required", "robot check")):
+        title = ""
+        image_url = ""
+        price = ""
+        sk = os.getenv("SCRAPER_API_KEY", "").strip()
+        if sk:
+            try:
+                async with httpx.AsyncClient(timeout=45.0) as rc:
+                    rr = await rc.get(f"https://api.scraperapi.com?api_key={sk}&url={quote_plus(clean_url)}&country_code=in&render=true")
+                    if rr.status_code == 200 and "site maintenance" not in rr.text.lower()[:2000]:
+                        rs = BeautifulSoup(rr.text, "html.parser")
+                        og_t = rs.find("meta", attrs={"property": "og:title"})
+                        og_i = rs.find("meta", attrs={"property": "og:image"})
+                        if og_t and og_t.get("content"): title = og_t["content"].strip()
+                        if og_i and og_i.get("content"): image_url = _normalize_url(og_i["content"].strip())
+                        if not image_url: image_url = _extract_store_image(rr.text, store)
+            except Exception:
+                pass
+
     # 5. Fallback title from URL slug
     if not title:
         parts = [p for p in urlparse(clean_url).path.split("/") if len(p) > 3 and p.lower() != "buy"]
@@ -274,6 +294,7 @@ async def scrape_product(url: str) -> dict:
         "category": category,
         "size_chart": default_size_chart(category),
     }
+
 
 
 
