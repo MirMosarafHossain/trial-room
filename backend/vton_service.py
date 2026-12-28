@@ -1,28 +1,80 @@
-﻿import os
+﻿import base64
+import os
+import tempfile
+import asyncio
 import httpx
+from gradio_client import Client, handle_file
+
+def _save_person_b64(b64_str: str, path: str):
+    if "," in b64_str:
+        b64_str = b64_str.split(",", 1)[1]
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(b64_str))
+
+def _file_to_data_url(path: str) -> str:
+    with open(path, "rb") as f:
+        b64 = base64.b64encode(f.read()).decode("ascii")
+    ext = "png" if path.lower().endswith(".png") else "jpeg"
+    return f"data:image/{ext};base64,{b64}"
+
+def _run_hf_sync(person_path: str, garment_path: str) -> dict:
+    last_err = ""
+    try:
+        cl = Client("WeShopAI/WeShopAI-Virtual-Try-On")
+        res = cl.predict(handle_file(person_path), handle_file(garment_path), api_name="/generate_image")
+        out = res[0] if isinstance(res, (list, tuple)) else res
+        if isinstance(out, dict):
+            out = out.get("path") or out.get("url") or ""
+        if out and os.path.exists(str(out)):
+            return {"status": "ok", "provider": "hf-weshop", "image_url": _file_to_data_url(str(out))}
+    except Exception as e:
+        last_err = f"WeShopAI: {type(e).__name__} {str(e)[:100]}"
+    try:
+        cl = Client("yisol/IDM-VTON")
+        res = cl.predict(
+            dict={"background": handle_file(person_path), "layers": [], "composite": None},
+            garm_img=handle_file(garment_path),
+            garment_des="clothing garment",
+            is_checked=True,
+            is_checked_crop=False,
+            denoise_steps=20,
+            seed=42,
+            api_name="/tryon"
+        )
+        out = res[0] if isinstance(res, (list, tuple)) else res
+        if isinstance(out, dict):
+            out = out.get("path") or out.get("url") or ""
+        if out and os.path.exists(str(out)):
+            return {"status": "ok", "provider": "hf-idm-vton", "image_url": _file_to_data_url(str(out))}
+    except Exception as e:
+        last_err = f"{last_err} | IDM-VTON: {type(e).__name__} {str(e)[:100]}"
+    return {"status": "error", "message": f"Free GPU busy or daily limit reached. Retry in a minute. ({last_err[:140]})"}
 
 async def run_virtual_tryon(person_image_b64: str, garment_image_url: str, category: str) -> dict:
-    fal_key = os.getenv("FAL_KEY", "").strip()
-    rep_key = os.getenv("REPLICATE_API_TOKEN", "").strip()
-    if fal_key:
-        model = os.getenv("FAL_VTON_MODEL", "fal-ai/image-apps-v2/virtual-try-on").strip()
-        try:
-            async with httpx.AsyncClient(timeout=90.0) as client:
-                resp = await client.post(
-                    f"https://fal.run/{model}",
-                    headers={"Authorization": f"Key {fal_key}", "Content-Type": "application/json"},
-                    json={"person_image_url": person_image_b64, "clothing_image_url": garment_image_url},
-                )
-                if resp.status_code != 200:
-                    return {"status": "error", "message": f"fal.ai ({resp.status_code}): {resp.text[:160]}"}
-                data = resp.json()
-                imgs = data.get("images") or []
-                url = imgs[0]["url"] if imgs else (data.get("image") or {}).get("url", "")
-                if url:
-                    return {"status": "ok", "provider": "fal", "image_url": url}
-                return {"status": "error", "message": "fal.ai returned no image URL."}
-        except Exception as e:
-            return {"status": "error", "message": f"fal.ai error: {type(e).__name__} - {str(e)[:120]}"}
-    if rep_key:
-        return {"status": "error", "message": "Replicate mode is not enabled yet. Set FAL_KEY."}
-    return {"status": "not_configured", "category": category, "message": "Set FAL_KEY in Render Environment Variables."}
+    p_tmp = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+    g_tmp = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+    p_path, g_path = p_tmp.name, g_tmp.name
+    p_tmp.close()
+    g_tmp.close()
+    try:
+        if person_image_b64.startswith("http"):
+            async with httpx.AsyncClient(timeout=20.0) as cl:
+                pr = await cl.get(person_image_b64)
+                with open(p_path, "wb") as f:
+                    f.write(pr.content)
+        else:
+            _save_person_b64(person_image_b64, p_path)
+        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as cl:
+            gr = await cl.get(garment_image_url, headers={"User-Agent": "Mozilla/5.0"})
+            with open(g_path, "wb") as f:
+                f.write(gr.content)
+        return await asyncio.to_thread(_run_hf_sync, p_path, g_path)
+    except Exception as e:
+        return {"status": "error", "message": f"Free Try-On error: {type(e).__name__} - {str(e)[:120]}"}
+    finally:
+        for fp in (p_path, g_path):
+            try:
+                if os.path.exists(fp):
+                    os.remove(fp)
+            except Exception:
+                pass
