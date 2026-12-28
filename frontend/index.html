@@ -2171,7 +2171,7 @@
           state.selectedGarmentId = item.garmentId;
           state.heightCm = item.heightCm;
           state.weightKg = item.weightKg;
-          state.fitPref = item.fitPref;
+          state.fitPref = item.fitPref; state.lastTryOnImg = item.previewImg || "";
           document.getElementById("height-input").value = item.heightCm;
           document.getElementById("weight-input").value = item.weightKg;
           switchNav("studio");
