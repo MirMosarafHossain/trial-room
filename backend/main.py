@@ -212,3 +212,84 @@ async def api_stylist(req: StylistReq):
             return {"status": "ok", "stylist": _json.loads(txt)}
     except Exception as e:
         return {"status": "error", "message": str(e)[:120]}
+        class HistorySaveReq(BaseModel):
+    identifier: str
+    product_title: str = ''
+    product_url: str = ''
+    store_name: str = ''
+    image_url: str
+
+
+class HistoryListReq(BaseModel):
+    identifier: str
+
+
+class HistoryDeleteReq(BaseModel):
+    identifier: str
+    id: int
+
+
+@app.post('/api/history/save')
+async def api_history_save(req: HistorySaveReq):
+    url, key = _sb_cfg()
+    if not url or not key:
+        raise HTTPException(status_code=503, detail='Supabase not configured')
+    ident = req.identifier.strip().lower()
+    if not ident or not req.image_url:
+        raise HTTPException(status_code=400, detail='Missing identifier or image_url')
+    hdrs = {
+        'apikey': key,
+        'Authorization': f'Bearer {key}',
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation',
+    }
+    payload = {
+        'identifier': ident,
+        'product_title': (req.product_title or '')[:200],
+        'product_url': (req.product_url or '')[:500],
+        'store_name': (req.store_name or '')[:80],
+        'image_url': req.image_url,
+    }
+    async with httpx.AsyncClient(timeout=25.0) as client:
+        r = await client.post(f'{url}/rest/v1/trial_room_history', headers=hdrs, json=payload)
+        if r.status_code in (200, 201):
+            rows = r.json()
+            return {'status': 'ok', 'item': rows[0] if rows else payload}
+        raise HTTPException(status_code=502, detail=r.text[:200])
+
+
+@app.post('/api/history/list')
+async def api_history_list(req: HistoryListReq):
+    url, key = _sb_cfg()
+    if not url or not key:
+        return {'status': 'ok', 'items': []}
+    ident = req.identifier.strip().lower()
+    if not ident:
+        return {'status': 'ok', 'items': []}
+    hdrs = {'apikey': key, 'Authorization': f'Bearer {key}'}
+    params = {
+        'identifier': f'eq.{ident}',
+        'select': 'id,product_title,product_url,store_name,image_url,created_at',
+        'order': 'created_at.desc',
+        'limit': '30',
+    }
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        r = await client.get(f'{url}/rest/v1/trial_room_history', headers=hdrs, params=params)
+        if r.status_code == 200:
+            return {'status': 'ok', 'items': r.json()}
+        return {'status': 'ok', 'items': []}
+
+
+@app.post('/api/history/delete')
+async def api_history_delete(req: HistoryDeleteReq):
+    url, key = _sb_cfg()
+    if not url or not key:
+        raise HTTPException(status_code=503, detail='Supabase not configured')
+    ident = req.identifier.strip().lower()
+    hdrs = {'apikey': key, 'Authorization': f'Bearer {key}'}
+    params = {'id': f'eq.{req.id}', 'identifier': f'eq.{ident}'}
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.delete(f'{url}/rest/v1/trial_room_history', headers=hdrs, params=params)
+        if r.status_code in (200, 204):
+            return {'status': 'ok'}
+        raise HTTPException(status_code=502, detail=r.text[:200])
