@@ -85,7 +85,9 @@ class AuthLookupReq(BaseModel):
     identifier: str
 
 def _sb_cfg():
-    url = os.getenv('SUPABASE_URL', '').rstrip('/')
+    url = os.getenv('SUPABASE_URL', '').strip().rstrip('/')
+    if url and not url.startswith('http'):
+        url = 'https://' + url
     key = os.getenv('SUPABASE_SERVICE_KEY', '').strip()
     return url, key
 
@@ -172,4 +174,5 @@ async def api_scrape_debug(req: ScrapeRequest):
         except Exception as e:
             info['microlink'] = f'ERR {type(e).__name__}: {str(e)[:120]}'
     return info
+
 

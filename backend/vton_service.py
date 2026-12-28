@@ -1,4 +1,4 @@
-import os
+﻿import os
 import httpx
 
 
@@ -16,7 +16,8 @@ async def run_virtual_tryon(person_image_b64: str, garment_image_url: str, categ
     is_accessory = category in ("footwear", "handwear", "headwear", "belt_bag")
 
     if provider == "fal" and fal_key:
-        async with httpx.AsyncClient(timeout=90.0) as client:
+        try:
+            async with httpx.AsyncClient(timeout=90.0) as client:
             if not is_accessory:
                 resp = await client.post(
                     "https://fal.run/fal-ai/idm-vton",
@@ -27,7 +28,8 @@ async def run_virtual_tryon(person_image_b64: str, garment_image_url: str, categ
                         "category": category,
                     },
                 )
-                resp.raise_for_status()
+                if resp.status_code != 200:
+                    return {"status": "error", "message": f"fal.ai ({resp.status_code}): {resp.text[:160]}"}
                 data = resp.json()
                 return {"status": "ok", "provider": "fal", "image_url": data["image"]["url"]}
             else:
@@ -56,6 +58,9 @@ async def run_virtual_tryon(person_image_b64: str, garment_image_url: str, categ
                 img = (data.get("images") or [data.get("image")])[0]
                 return {"status": "ok", "provider": "fal-edit", "image_url": img["url"]}
 
+        except Exception as e:
+            return {"status": "error", "message": f"fal.ai error: {type(e).__name__} - {str(e)[:120]}"}
+
     if provider == "replicate" and rep_key and not is_accessory:
         async with httpx.AsyncClient(timeout=90.0) as client:
             resp = await client.post(
@@ -77,3 +82,4 @@ async def run_virtual_tryon(person_image_b64: str, garment_image_url: str, categ
         "category": category,
         "message": "Set FAL_KEY (recommended for clothes + accessories) or REPLICATE_API_TOKEN in Render Environment Variables.",
     }
+
