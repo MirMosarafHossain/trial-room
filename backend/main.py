@@ -11,18 +11,20 @@ from vton_service import run_virtual_tryon
 
 load_dotenv()
 
-app = FastAPI(title="Trial Room Backend API", version="1.0.0")
+app = FastAPI(title="Trial Room Backend API", version="1.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Lock this to your Vercel domain in production
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
 class ScrapeRequest(BaseModel):
     url: str
+
 
 class TryOnRequest(BaseModel):
     person_image_b64: str
@@ -33,9 +35,16 @@ class TryOnRequest(BaseModel):
     fit_pref: str = "regular"
     size_chart: list = []
 
+
+@app.get("/")
+def root():
+    return {"status": "ok", "service": "trial-room-api", "docs": "/docs"}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "trial-room-api"}
+
 
 @app.post("/api/scrape")
 async def api_scrape(req: ScrapeRequest):
@@ -44,6 +53,7 @@ async def api_scrape(req: ScrapeRequest):
         return product
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Could not fetch product page: {str(e)}")
+
 
 @app.post("/api/tryon")
 async def api_tryon(req: TryOnRequest):
