@@ -3331,6 +3331,172 @@
     });
     if (window.lucide) lucide.createIcons();
   </script>
+  <!-- SUPABASE CLOUD HISTORY AUTO-SYNC -->
+<script>
+(function () {
+  const API = "https://trial-room-tadc.onrender.com";
+  let cloudItems = [];
+
+  function getUserIdentifier() {
+    try {
+      const raw = localStorage.getItem("tr_session_v1");
+      if (!raw) return "";
+      const s = JSON.parse(raw);
+      return String(s.identifier || s.email || s.phone || (s.user && (s.user.identifier || s.user.email || s.user.phone)) || "").trim().toLowerCase();
+    } catch { return ""; }
+  }
+
+  function updateHistoryBadge(count) {
+    document.querySelectorAll("button, a, span").forEach((el) => {
+      if (el.children.length === 0 && /^\d+$/.test(el.textContent.trim())) {
+        const p = el.parentElement;
+        if (p && /history/i.test(p.textContent || "")) {
+          el.textContent = String(count);
+        }
+      }
+    });
+  }
+
+  function ensureCloudDrawer() {
+    let box = document.getElementById("tr-cloud-history-panel");
+    if (box) return box;
+    box = document.createElement("div");
+    box.id = "tr-cloud-history-panel";
+    box.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(10,8,16,0.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;";
+    box.innerHTML = `
+      <div style="background:#fff;color:#0f172a;width:min(820px,100%);max-height:84vh;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.4);">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #e2e8f0;">
+          <div>
+            <div style="font-weight:800;font-size:17px;">Account History (Synced)</div>
+            <div id="tr-cloud-history-sub" style="font-size:12px;color:#64748b;">Saved in your Supabase account</div>
+          </div>
+          <button id="tr-cloud-history-close" type="button" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;">Close</button>
+        </div>
+        <div id="tr-cloud-history-grid" style="padding:18px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;"></div>
+      </div>`;
+    box.addEventListener("click", (e) => { if (e.target === box) box.style.display = "none"; });
+    document.body.appendChild(box);
+    box.querySelector("#tr-cloud-history-close").onclick = () => { box.style.display = "none"; };
+    return box;
+  }
+
+  function renderCloudItems() {
+    updateHistoryBadge(cloudItems.length);
+    const box = ensureCloudDrawer();
+    const grid = box.querySelector("#tr-cloud-history-grid");
+    const sub = box.querySelector("#tr-cloud-history-sub");
+    const ident = getUserIdentifier();
+    sub.textContent = ident ? `Synced to ${ident} · ${cloudItems.length} saved` : "Log in to view your saved account history";
+    if (!cloudItems.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:36px 12px;color:#64748b;font-size:14px;">No saved Try-Ons in your account yet. Generate a Try-On and it will auto-save here!</div>`;
+      return;
+    }
+    grid.innerHTML = cloudItems.map((it) => `
+      <div style="border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;background:#f8fafc;display:flex;flex-direction:column;">
+        <img src="${it.image_url}" alt="Try-On" style="width:100%;aspect-ratio:3/4;object-fit:cover;background:#e2e8f0;" />
+        <div style="padding:10px;display:flex;flex-direction:column;gap:6px;flex:1;">
+          <div style="font-size:11px;font-weight:700;color:#4f46e5;">${(it.store_name || "TRIAL ROOM").replace(/</g, "&lt;")}</div>
+          <div style="font-size:12px;font-weight:600;color:#0f172a;line-height:1.3;flex:1;">${(it.product_title || "Saved Try-On").replace(/</g, "&lt;")}</div>
+          <div style="display:flex;gap:6px;margin-top:4px;">
+            <a href="${it.image_url}" download="trial-room-${it.id}.png" style="flex:1;text-align:center;font-size:11px;font-weight:700;padding:6px;border-radius:8px;background:#0f172a;color:#fff;text-decoration:none;">Download</a>
+            <button data-del-id="${it.id}" type="button" style="font-size:11px;font-weight:700;padding:6px 10px;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;">Delete</button>
+          </div>
+        </div>
+      </div>`).join("");
+    grid.querySelectorAll("[data-del-id]").forEach((btn) => {
+      btn.onclick = async () => {
+        const id = Number(btn.getAttribute("data-del-id"));
+        const ident2 = getUserIdentifier();
+        if (!ident2) return;
+        btn.disabled = true;
+        try {
+          await fetch(`${API}/api/history/delete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ identifier: ident2, id })
+          });
+          cloudItems = cloudItems.filter((x) => x.id !== id);
+          renderCloudItems();
+        } catch { btn.disabled = false; }
+      };
+    });
+  }
+
+  async function loadCloudHistory() {
+    const ident = getUserIdentifier();
+    if (!ident) return;
+    try {
+      const r = await fetch(`${API}/api/history/list`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: ident })
+      });
+      const d = await r.json();
+      if (d && Array.isArray(d.items)) {
+        cloudItems = d.items;
+        renderCloudItems();
+      }
+    } catch {}
+  }
+
+  async function saveCloudHistory(imageUrl) {
+    const ident = getUserIdentifier();
+    if (!ident || !imageUrl) return;
+    const urlInput = document.querySelector('input[type="url"], input[placeholder*="link" i], input[placeholder*="http" i], input[placeholder*="myntra" i]');
+    const productUrl = urlInput ? urlInput.value.trim() : "";
+    const titleEl = document.querySelector("#product-title, [data-product-title]");
+    const productTitle = titleEl ? titleEl.textContent.trim() : (productUrl ? productUrl.split("/").filter(Boolean).slice(-1)[0].replace(/-/g, " ") : "AI Virtual Try-On");
+    let storeName = "Trial Room";
+    try { if (productUrl) storeName = new URL(productUrl).hostname.replace(/^www\./, "").split(".")[0].toUpperCase(); } catch {}
+    try {
+      const r = await fetch(`${API}/api/history/save`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: ident, product_title: productTitle, product_url: productUrl, store_name: storeName, image_url: imageUrl })
+      });
+      const d = await r.json();
+      if (d && d.status === "ok" && d.item) {
+        cloudItems.unshift(d.item);
+        renderCloudItems();
+      }
+    } catch {}
+  }
+
+  // Intercept live /api/tryon responses to auto-save to Supabase
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function (...args) {
+    const res = await origFetch(...args);
+    try {
+      const reqUrl = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+      if (reqUrl.includes("/api/tryon")) {
+        res.clone().json().then((data) => {
+          if (data && data.vton && data.vton.status === "ok" && data.vton.image_url) {
+            saveCloudHistory(data.vton.image_url);
+          }
+        }).catch(() => {});
+      }
+    } catch {}
+    return res;
+  };
+
+  // Open synced History modal when clicking the History tab button
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (btn && /history/i.test(btn.textContent || "") && btn.id !== "btn-save-history" && btn.id !== "tr-cloud-history-close") {
+      if (getUserIdentifier()) {
+        const box = ensureCloudDrawer();
+        box.style.display = "flex";
+        loadCloudHistory();
+      }
+    }
+  });
+
+  window.addEventListener("load", () => {
+    setTimeout(loadCloudHistory, 1200);
+    setTimeout(loadCloudHistory, 3500);
+  });
+})();
+</script>
 </body>
 </html>
 
