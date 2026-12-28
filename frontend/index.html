@@ -2547,7 +2547,7 @@
         persistAccounts();
 
         // Pre-fill login email and reset signup verification for next user
-        document.getElementById("login-email-input").value = email;
+        const _sbApi = (state.apiBaseUrl || "https://trial-room-tadc.onrender.com").replace(/\/$/, ""); fetch(_sbApi + "/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifier: fullPhone, name, password }) }).catch(() => {}); if (email) { fetch(_sbApi + "/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifier: email, name, password }) }).catch(() => {}); } document.getElementById("login-email-input").value = email;
         state.signupOtp = null;
         resetSignupVerification();
         document.getElementById("signup-password-input").value = "";
@@ -2558,7 +2558,7 @@
       });
 
       // Strict Phone OTP Login (Registered Numbers Only!)
-      document.getElementById("btn-send-otp").addEventListener("click", () => {
+      document.getElementById("btn-send-otp").addEventListener("click", async () => {
         const code = document.getElementById("otp-country-code").value;
         const phone = document.getElementById("otp-phone-input").value.replace(/\D/g, "");
         if (phone.length < 7) {
@@ -2566,7 +2566,7 @@
           return;
         }
         const fullPhone = `${code}${phone}`;
-        const existing = state.accounts.find(a => a.fullPhone === fullPhone);
+        let existing = state.accounts.find(a => a.fullPhone === fullPhone); if (!existing) { try { const _sbApi = (state.apiBaseUrl || "https://trial-room-tadc.onrender.com").replace(/\/$/, ""); const _lr = await fetch(_sbApi + "/api/auth/lookup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifier: fullPhone }) }); const _ld = await _lr.json(); if (_ld && _ld.exists) { existing = { name: _ld.name || "User", fullPhone, email: "", password: "" }; state.accounts.push(existing); persistAccounts(); } } catch (e) {} }
         if (!existing) {
           document.getElementById("otp-verify-box").classList.add("hidden-view");
           setAuthInlineMsg(`No account found for ${fullPhone} in this browser session. Reloading an updated preview resets local storage—please create & verify once (live Supabase/Firebase keeps it permanently).`, "error");
@@ -3329,6 +3329,7 @@
   </script>
 </body>
 </html>
+
 
 
 
