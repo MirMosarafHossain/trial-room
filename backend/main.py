@@ -1,4 +1,4 @@
-import os
+﻿import os
 from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -66,3 +66,84 @@ async def api_tryon(req: TryOnRequest):
         "fit": fit,
         "ttl_expires_at": expires_at,
     }
+
+import hashlib
+import hmac
+import secrets
+import httpx
+
+class AuthRegisterReq(BaseModel):
+    identifier: str
+    name: str
+    password: str
+
+class AuthLoginReq(BaseModel):
+    identifier: str
+    password: str
+
+class AuthLookupReq(BaseModel):
+    identifier: str
+
+def _sb_cfg():
+    url = os.getenv('SUPABASE_URL', '').rstrip('/')
+    key = os.getenv('SUPABASE_SERVICE_KEY', '').strip()
+    return url, key
+
+def _hash_pw(pw: str) -> str:
+    salt = secrets.token_hex(16)
+    h = hashlib.pbkdf2_hmac('sha256', pw.encode(), salt.encode(), 100000).hex()
+    return f'{salt}${h}'
+
+def _verify_pw(pw: str, stored: str) -> bool:
+    try:
+        salt, h = stored.split('$')
+        cand = hashlib.pbkdf2_hmac('sha256', pw.encode(), salt.encode(), 100000).hex()
+        return hmac.compare_digest(cand, h)
+    except Exception:
+        return False
+
+@app.post('/api/auth/register')
+async def api_auth_register(req: AuthRegisterReq):
+    url, key = _sb_cfg()
+    if not url or not key:
+        raise HTTPException(status_code=503, detail='Supabase not configured')
+    ident = req.identifier.strip().lower()
+    hdrs = {'apikey': key, 'Authorization': f'Bearer {key}', 'Content-Type': 'application/json', 'Prefer': 'return=representation'}
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.post(f'{url}/rest/v1/trial_room_users', headers=hdrs, json={'identifier': ident, 'name': req.name.strip(), 'password_hash': _hash_pw(req.password)})
+        if r.status_code in (200, 201):
+            return {'status': 'ok', 'identifier': ident, 'name': req.name.strip()}
+        if r.status_code == 409:
+            return {'status': 'exists', 'identifier': ident, 'name': req.name.strip()}
+        raise HTTPException(status_code=502, detail=r.text[:200])
+
+@app.post('/api/auth/lookup')
+async def api_auth_lookup(req: AuthLookupReq):
+    url, key = _sb_cfg()
+    if not url or not key:
+        return {'exists': False}
+    ident = req.identifier.strip().lower()
+    hdrs = {'apikey': key, 'Authorization': f'Bearer {key}'}
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.get(f'{url}/rest/v1/trial_room_users', headers=hdrs, params={'identifier': f'eq.{ident}', 'select': 'identifier,name'})
+        rows = r.json() if r.status_code == 200 else []
+        if rows:
+            return {'exists': True, 'identifier': rows[0]['identifier'], 'name': rows[0]['name']}
+        return {'exists': False}
+
+@app.post('/api/auth/login')
+async def api_auth_login(req: AuthLoginReq):
+    url, key = _sb_cfg()
+    if not url or not key:
+        raise HTTPException(status_code=503, detail='Supabase not configured')
+    ident = req.identifier.strip().lower()
+    hdrs = {'apikey': key, 'Authorization': f'Bearer {key}'}
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.get(f'{url}/rest/v1/trial_room_users', headers=hdrs, params={'identifier': f'eq.{ident}', 'select': 'identifier,name,password_hash'})
+        rows = r.json() if r.status_code == 200 else []
+        if not rows:
+            raise HTTPException(status_code=404, detail='No account found')
+        if not _verify_pw(req.password, rows[0]['password_hash']):
+            raise HTTPException(status_code=401, detail='Incorrect password')
+        return {'status': 'ok', 'identifier': rows[0]['identifier'], 'name': rows[0]['name']}
+
