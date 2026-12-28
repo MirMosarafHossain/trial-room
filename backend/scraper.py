@@ -153,7 +153,7 @@ async def _fetch_html(url: str) -> str:
         except Exception:
             pass
         if scraper_key:
-            proxy_url = f"https://api.scraperapi.com?api_key={scraper_key}&url={quote_plus(url)}&render=true"
+            proxy_url = f"https://api.scraperapi.com?api_key={scraper_key}&url={quote_plus(url)}"
             resp = await client.get(proxy_url, timeout=45.0)
             resp.raise_for_status()
             return resp.text
@@ -259,4 +259,5 @@ async def scrape_product(url: str) -> dict:
         "category": category,
         "size_chart": default_size_chart(category),
     }
+
 
