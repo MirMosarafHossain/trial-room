@@ -293,7 +293,8 @@ async def api_history_delete(req: HistoryDeleteReq):
         if r.status_code in (200, 204):
             return {'status': 'ok'}
         raise HTTPException(status_code=502, detail=r.text[:200])
-        class QuotaReq(BaseModel):
+
+class QuotaReq(BaseModel):
     identifier: str
 
 
