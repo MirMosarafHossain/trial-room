@@ -293,3 +293,75 @@ async def api_history_delete(req: HistoryDeleteReq):
         if r.status_code in (200, 204):
             return {'status': 'ok'}
         raise HTTPException(status_code=502, detail=r.text[:200])
+        class QuotaReq(BaseModel):
+    identifier: str
+
+
+def _daily_limit() -> int:
+    try:
+        return max(1, int(os.getenv("DAILY_TRYON_LIMIT", "30")))
+    except Exception:
+        return 30
+
+
+@app.post('/api/quota/check')
+async def api_quota_check(req: QuotaReq):
+    limit = _daily_limit()
+    url, key = _sb_cfg()
+    ident = (req.identifier or '').strip().lower()
+    if not url or not key or not ident:
+        return {'status': 'ok', 'used': 0, 'limit': limit, 'remaining': limit}
+    today = datetime.now(timezone.utc).date().isoformat()
+    hdrs = {'apikey': key, 'Authorization': f'Bearer {key}'}
+    params = {
+        'identifier': f'eq.{ident}',
+        'usage_date': f'eq.{today}',
+        'select': 'count',
+        'limit': '1',
+    }
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.get(f'{url}/rest/v1/trial_room_usage', headers=hdrs, params=params)
+        rows = r.json() if r.status_code == 200 else []
+        used = int(rows[0]['count']) if rows else 0
+    return {'status': 'ok', 'used': used, 'limit': limit, 'remaining': max(0, limit - used)}
+
+
+@app.post('/api/quota/consume')
+async def api_quota_consume(req: QuotaReq):
+    limit = _daily_limit()
+    url, key = _sb_cfg()
+    ident = (req.identifier or '').strip().lower()
+    if not url or not key or not ident:
+        return {'status': 'ok', 'used': 0, 'limit': limit, 'remaining': limit}
+    today = datetime.now(timezone.utc).date().isoformat()
+    hdrs = {
+        'apikey': key,
+        'Authorization': f'Bearer {key}',
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation',
+    }
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.get(
+            f'{url}/rest/v1/trial_room_usage',
+            headers={'apikey': key, 'Authorization': f'Bearer {key}'},
+            params={'identifier': f'eq.{ident}', 'usage_date': f'eq.{today}', 'select': 'id,count', 'limit': '1'},
+        )
+        rows = r.json() if r.status_code == 200 else []
+        if rows:
+            cur = int(rows[0]['count'])
+            if cur >= limit:
+                raise HTTPException(status_code=429, detail=f'Daily limit reached ({limit}/{limit}). Try again tomorrow!')
+            new_cnt = cur + 1
+            await client.patch(
+                f'{url}/rest/v1/trial_room_usage',
+                headers=hdrs,
+                params={'id': f"eq.{rows[0]['id']}"},
+                json={'count': new_cnt, 'updated_at': datetime.now(timezone.utc).isoformat()},
+            )
+            return {'status': 'ok', 'used': new_cnt, 'limit': limit, 'remaining': max(0, limit - new_cnt)}
+        await client.post(
+            f'{url}/rest/v1/trial_room_usage',
+            headers=hdrs,
+            json={'identifier': ident, 'usage_date': today, 'count': 1},
+        )
+        return {'status': 'ok', 'used': 1, 'limit': limit, 'remaining': max(0, limit - 1)}
