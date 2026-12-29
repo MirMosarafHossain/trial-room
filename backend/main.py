@@ -212,7 +212,7 @@ async def api_stylist(req: StylistReq):
             return {"status": "ok", "stylist": _json.loads(txt)}
     except Exception as e:
         return {"status": "error", "message": str(e)[:120]}
-        class HistorySaveReq(BaseModel):
+class HistorySaveReq(BaseModel):
     identifier: str
     product_title: str = ''
     product_url: str = ''
