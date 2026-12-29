@@ -3498,6 +3498,7 @@
 })();
 </script>
 <!-- PER-USER DAILY QUOTA (SUPABASE) -->
+<!-- PER-USER DAILY QUOTA ALERT (ONLY WHEN 30/30 REACHED) -->
 <script>
 (function () {
   const API = "https://trial-room-tadc.onrender.com";
@@ -3512,31 +3513,66 @@
     }
   }
 
-  function ensureBadge() {
-    let el = document.getElementById("tr-quota-pill");
+  function getResetInfo() {
+    const now = new Date();
+    const nextUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0));
+    const diffMs = Math.max(0, nextUtc.getTime() - now.getTime());
+    const hrs = Math.floor(diffMs / 3600000);
+    const mins = Math.floor((diffMs % 3600000) / 60000);
+    const localTime = nextUtc.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return { text: hrs + "h " + mins + "m", localTime: localTime };
+  }
+
+  function findSlotContainer() {
+    const img = document.getElementById("compare-before-img") || document.getElementById("tryon-img") || document.querySelector("img");
+    if (img) {
+      let node = img.parentElement;
+      for (let i = 0; i < 6 && node; i++) {
+        if (node.parentElement && node.parentElement.getBoundingClientRect().width > 220 && node.getBoundingClientRect().height > 200) {
+          const cs = window.getComputedStyle(node.parentElement);
+          if (cs.display === "flex" || cs.display === "grid") {
+            return node.parentElement;
+          }
+        }
+        node = node.parentElement;
+      }
+    }
+    return null;
+  }
+
+  function ensureCard() {
+    let el = document.getElementById("tr-quota-alert");
     if (el) return el;
     el = document.createElement("div");
-    el.id = "tr-quota-pill";
-    el.style.cssText = "position:fixed;bottom:14px;left:14px;z-index:9999;background:#fff;border:2px solid #0f172a;border-radius:999px;padding:6px 12px;font-family:Inter,sans-serif;font-size:12px;font-weight:700;color:#0f172a;box-shadow:2px 2px 0 #0f172a;";
-    document.body.appendChild(el);
+    el.id = "tr-quota-alert";
+    const slot = findSlotContainer();
+    if (slot) {
+      el.style.cssText = "display:none;margin-top:12px;width:100%;max-width:420px;border-radius:14px;padding:12px 15px;font-family:Inter,sans-serif;box-sizing:border-box;background:#fef2f2;border:2px solid #dc2626;box-shadow:3px 3px 0 #dc2626;color:#b91c1c;";
+      slot.appendChild(el);
+    } else {
+      el.style.cssText = "display:none;position:fixed;bottom:14px;left:14px;z-index:9999;max-width:340px;border-radius:14px;padding:12px 15px;font-family:Inter,sans-serif;box-sizing:border-box;background:#fef2f2;border:2px solid #dc2626;box-shadow:3px 3px 0 #dc2626;color:#b91c1c;";
+      document.body.appendChild(el);
+    }
     return el;
   }
 
-  function renderBadge() {
+  function renderCard() {
     const ident = getUserIdent();
-    const el = ensureBadge();
-    if (!ident) {
+    const el = ensureCard();
+    if (!ident || !quotaState.loaded || quotaState.remaining > 0) {
       el.style.display = "none";
       return;
     }
-    el.style.display = "inline-flex";
-    el.style.color = quotaState.remaining <= 0 ? "#dc2626" : "#0f172a";
-    el.textContent = "Try-Ons Left: " + quotaState.remaining + "/" + quotaState.limit;
+    const r = getResetInfo();
+    el.style.display = "block";
+    el.innerHTML =
+      "<div style='font-weight:800;font-size:13.5px;color:#dc2626;margin-bottom:3px;'>Daily Limit Reached (" + quotaState.limit + "/" + quotaState.limit + ")</div>" +
+      "<div style='font-size:12px;font-weight:600;color:#991b1b;'>Your Try-Ons will reset in <b>" + r.text + "</b> (at <b>" + r.localTime + "</b> tomorrow)</div>";
   }
 
   async function refreshQuota() {
     const ident = getUserIdent();
-    if (!ident) { renderBadge(); return; }
+    if (!ident) { renderCard(); return; }
     try {
       const r = await fetch(API + "/api/quota/check", {
         method: "POST",
@@ -3546,7 +3582,7 @@
       const d = await r.json();
       if (d && d.status === "ok") {
         quotaState = { used: d.used, limit: d.limit, remaining: d.remaining, loaded: true };
-        renderBadge();
+        renderCard();
       }
     } catch (e) {}
   }
@@ -3558,8 +3594,10 @@
     const ident = getUserIdent();
 
     if (isTryon && ident && quotaState.loaded && quotaState.remaining <= 0) {
+      const r = getResetInfo();
+      renderCard();
       return new Response(JSON.stringify({
-        vton: { status: "error", message: "Daily limit reached (" + quotaState.limit + "/" + quotaState.limit + "). Try again tomorrow!" },
+        vton: { status: "error", message: "Daily Limit Reached (" + quotaState.limit + "/" + quotaState.limit + "). Your Try-Ons will reset in " + r.text + " (at " + r.localTime + " tomorrow)." },
         fit: {}
       }), { status: 429, headers: { "Content-Type": "application/json" } });
     }
@@ -3578,7 +3616,7 @@
           const cd = await cr.json();
           if (cd && cd.status === "ok") {
             quotaState = { used: cd.used, limit: cd.limit, remaining: cd.remaining, loaded: true };
-            renderBadge();
+            renderCard();
           }
         }
       } catch (e) {}
@@ -3587,6 +3625,7 @@
   };
 
   window.addEventListener("load", refreshQuota);
+  setInterval(function () { if (quotaState.loaded && quotaState.remaining <= 0) renderCard(); }, 30000);
   setInterval(refreshQuota, 60000);
 })();
 </script>
