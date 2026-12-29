@@ -3497,6 +3497,99 @@
   });
 })();
 </script>
+<!-- PER-USER DAILY QUOTA (SUPABASE) -->
+<script>
+(function () {
+  const API = "https://trial-room-tadc.onrender.com";
+  let quotaState = { used: 0, limit: 30, remaining: 30, loaded: false };
+
+  function getUserIdent() {
+    try {
+      const s = JSON.parse(localStorage.getItem("tr_session_v1") || "{}");
+      return (s.identifier || s.email || s.phone || "").toString().trim().toLowerCase();
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function ensureBadge() {
+    let el = document.getElementById("tr-quota-pill");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "tr-quota-pill";
+    el.style.cssText = "position:fixed;bottom:14px;left:14px;z-index:9999;background:#fff;border:2px solid #0f172a;border-radius:999px;padding:6px 12px;font-family:Inter,sans-serif;font-size:12px;font-weight:700;color:#0f172a;box-shadow:2px 2px 0 #0f172a;";
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function renderBadge() {
+    const ident = getUserIdent();
+    const el = ensureBadge();
+    if (!ident) {
+      el.style.display = "none";
+      return;
+    }
+    el.style.display = "inline-flex";
+    el.style.color = quotaState.remaining <= 0 ? "#dc2626" : "#0f172a";
+    el.textContent = "Try-Ons Left: " + quotaState.remaining + "/" + quotaState.limit;
+  }
+
+  async function refreshQuota() {
+    const ident = getUserIdent();
+    if (!ident) { renderBadge(); return; }
+    try {
+      const r = await fetch(API + "/api/quota/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: ident }),
+      });
+      const d = await r.json();
+      if (d && d.status === "ok") {
+        quotaState = { used: d.used, limit: d.limit, remaining: d.remaining, loaded: true };
+        renderBadge();
+      }
+    } catch (e) {}
+  }
+
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
+    const isTryon = urlStr.indexOf("/api/tryon") !== -1;
+    const ident = getUserIdent();
+
+    if (isTryon && ident && quotaState.loaded && quotaState.remaining <= 0) {
+      return new Response(JSON.stringify({
+        vton: { status: "error", message: "Daily limit reached (" + quotaState.limit + "/" + quotaState.limit + "). Try again tomorrow!" },
+        fit: {}
+      }), { status: 429, headers: { "Content-Type": "application/json" } });
+    }
+
+    const res = await _origFetch(input, init);
+    if (isTryon && ident && res.ok) {
+      try {
+        const clone = res.clone();
+        const data = await clone.json();
+        if (data && data.vton && data.vton.status === "ok") {
+          const cr = await _origFetch(API + "/api/quota/consume", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ identifier: ident }),
+          });
+          const cd = await cr.json();
+          if (cd && cd.status === "ok") {
+            quotaState = { used: cd.used, limit: cd.limit, remaining: cd.remaining, loaded: true };
+            renderBadge();
+          }
+        }
+      } catch (e) {}
+    }
+    return res;
+  };
+
+  window.addEventListener("load", refreshQuota);
+  setInterval(refreshQuota, 60000);
+})();
+</script>
 </body>
 </html>
 
