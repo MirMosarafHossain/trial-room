@@ -113,7 +113,14 @@ async def run_virtual_tryon(person_image_b64: str, garment_image_url: str, categ
             gr = await cl.get(garment_image_url, headers={"User-Agent": "Mozilla/5.0"})
             with open(g_path, "wb") as f:
                 f.write(gr.content)
-        return await asyncio.to_thread(_run_hf_sync, p_path, g_path)
+        result = await asyncio.to_thread(_run_hf_sync, p_path, g_path)
+        if isinstance(result, dict) and result.get("status") == "ok" and result.get("image_url"):
+            try:
+                from image_refiner import refine_image_data_url
+                result["image_url"] = await asyncio.to_thread(refine_image_data_url, result["image_url"])
+            except Exception:
+                pass
+        return result
     except Exception as e:
         return {"status": "error", "message": f"Free Try-On error: {type(e).__name__} - {str(e)[:120]}"}
     finally:
